@@ -42,32 +42,46 @@ update** dict that LangGraph merges back into the state.
 | `present`            | `present_node`                 | internal `_render_markdown` |
 | `approval`           | `approval_node`                | `langgraph.types.interrupt` |
 
-The scorer and drafter nodes accept a LangGraph `RunnableConfig` to obtain the
-LLM instance (see below).
+The scorer and drafter nodes obtain the LLM from the provider-agnostic gateway
+(`core.llm_gateway`).
 
-## LLM injection via `RunnableConfig`
+## LLM resolution via `core.llm_gateway`
 
-The LLM is **not** stored in state. It is passed through LangGraph's
-`RunnableConfig` under `config["configurable"]["llm"]`:
-
-```python
-config = {"configurable": {"thread_id": thread_id, "llm": llm}}
-result = await graph.ainvoke(initial_state, config=config)
-```
-
-The nodes read it with a small helper:
+The LLM is **not** stored in state and is **not** passed through
+`RunnableConfig`. Each node calls
+`core.llm_gateway.get_llm(temperature=…, model_size=…)` directly:
 
 ```python
-def _get_llm(config: RunnableConfig):
-    if config and isinstance(config, dict):
-        configurable = config.get("configurable", {}) or {}
-        return configurable.get("llm")
-    return None
+# graph/nodes.py — score_node
+scored = score_jobs(profile, jobs, llm=get_llm(temperature=0.1, model_size="small"))
+
+# graph/nodes.py — draft_node / approval_node re-draft
+drafts = draft_messages(profile, top_jobs, recruiter_map,
+                        llm=get_llm(temperature=0.7, model_size="large"))
 ```
 
-When `llm` is `None`, the scoring and drafting skills transparently fall back
-to deterministic heuristics/templates, so the pipeline runs without any API
-keys.
+`get_llm()` works in four stages:
+
+1. **Discovery** — scans `.env` for each provider's required credentials (and
+   probes Ollama reachability for keyless local models), then checks the
+   matching LangChain package is importable. Results are cached for 5 seconds.
+2. **Selection** — honours an explicit `provider` argument / `LLM_PROVIDER` env
+   var, otherwise picks the first available provider in a strict priority order
+   (OpenRouter → LiteLLM → OpenAI → Anthropic → Google → Groq → Mistral →
+   DeepSeek → Cohere → Bedrock → Azure → Ollama → OpenAI-compatible → remaining
+   registry order).
+3. **Instantiation** — builds the model via a per-provider handler (dedicated
+   handlers for OpenAI/Anthropic/Google/Groq/Mistral/DeepSeek/Cohere/Bedrock/
+   Nova/Azure/Ollama/OpenRouter/LiteLLM/OpenAI-compatible), or a generic
+   pydantic-field/introspection path for long-tail providers.
+4. **Caching** — returns a singleton keyed by `(provider, model, temperature)`.
+
+See `core/llm_gateway.py` for the full `PROVIDER_REGISTRY` (50+ providers) and
+run `python -m remote_recruiter_ai diagnose` for a live status table.
+
+The scorer and drafter **require an LLM** and surface provider failures as
+errors (no silent downgrade). Deterministic equivalents exist for tests:
+`score_jobs_heuristic` and `draft_messages_template`.
 
 ## Checkpointing and interrupts
 
@@ -75,7 +89,7 @@ The graph is compiled with an in-memory checkpointer
 (`langgraph.checkpoint.memory.MemorySaver`) in `graph/workflow.py`:
 
 ```python
-workflow.compile(checkpointer=MemorySaver())
+config = {"configurable": {"thread_id": thread_id}}
 ```
 
 The checkpointer enables two things:
@@ -109,4 +123,4 @@ Each CLI run uses a unique `thread_id` (e.g. `cli-1`, `cli-2`) so the
 `MemorySaver` keeps separate checkpoints per conversation:
 
 ```python
-config = {"configurable": {"thread_id": thread_id, "llm": llm}}
+config = {"configurable": {"thread_id": thread_id}}

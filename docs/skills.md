@@ -64,17 +64,22 @@ and return shape stay the same.
 
 ```python
 score_jobs(profile: dict, jobs: list[dict], llm=None) -> list[dict]
+score_jobs_heuristic(profile: dict, jobs: list[dict]) -> list[dict]
 ```
 
 **Behavior**
 
 - Scores each job 0–100 and annotates each dict with `score` and `rationale`.
 - Returns the list **sorted descending** by score.
-- **LLM path**: builds `SystemMessage(scorer_prompt.txt)` +
-  `HumanMessage(json of {profile, job})`, then parses the response (JSON or
-  `score: N`). On failure, falls through to the heuristic.
-- **Heuristic path** (`llm is None` or error): keyword overlap of
-  `profile.skills` vs `job.skills_required`.
+- When `llm is None`, obtains the provider-agnostic model via
+  `core.llm_gateway.get_llm()`, builds `SystemMessage(scorer_prompt.txt)`
+  concatenated with `HumanMessage(json of {profile, job})`, and parses the
+  response (JSON or `score: N`).
+- Provider failures are logged and **re-raised** (never silently downgraded,
+  so a surprise provider switch never quietly changes output quality).
+- **Heuristic path** — `score_jobs_heuristic()` exists for tests and keyless
+  contexts; it performs keyword overlap of `profile.skills` vs
+  `job.skills_required`:
 
 ```python
 ratio = matched / required
@@ -118,14 +123,20 @@ recruiter/HR info from job or company pages.
 ```python
 draft_messages(profile: dict, top_jobs: list[dict],
                recruiter_map: dict, llm=None) -> list[dict]
+draft_messages_template(profile: dict, top_jobs: list[dict],
+                        recruiter_map: dict) -> list[dict]
 ```
 
 **Behavior**
 
-- **LLM path**: `SystemMessage(drafter_prompt.txt)` +
-  `HumanMessage(json of {profile, job, recruiter})` per job.
-- **Template path** (`llm is None`): deterministic, professional InMail with
-  candidate name, headline, top skills, job title, company, and recruiter name.
+- When `llm is None`, obtains the provider-agnostic model via
+  `core.llm_gateway.get_llm(temperature=0.7)` and sends
+  `SystemMessage(drafter_prompt.txt)` + `HumanMessage(json of
+  {profile, job, recruiter})` per job.
+- Provider failures are logged and **re-raised** (no silent downgrade).
+- **Template path** — `draft_messages_template()` exists for tests and keyless
+  contexts; it produces a deterministic, professional InMail with candidate
+  name, headline, top skills, job title, company, and recruiter name.
 
 **Returned message dict keys**
 

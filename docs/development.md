@@ -3,12 +3,15 @@
 ## Project layout
 
 ```
+core/        Provider-agnostic LLM gateway (llm_gateway.py)
 graph/       LangGraph state, nodes, and workflow compilation
 skills/      Reusable capabilities (parse/search/score/find/draft)
 prompts/     LLM prompt templates
 memory/      Runtime JSON memory (git-ignored contents)
 logs/        Runtime logs (git-ignored contents)
 main.py      CLI entry point
+remote_recruiter_ai.py   `python -m` dispatcher (diagnose subcommand)
+scripts/     Helper scripts (install_providers.sh)
 ```
 
 ## Environment
@@ -49,16 +52,33 @@ fallbacks and JSON prompts simple.
 
 ## Using the LLM in a node
 
-Accept a `RunnableConfig` and read the model:
+Nodes do **not** accept credentials or `RunnableConfig`. Call the
+provider-agnostic gateway directly and pass the returned model into the skill:
 
 ```python
-def _get_llm(config: RunnableConfig):
-    if config and isinstance(config, dict):
-        return (config.get("configurable") or {}).get("llm")
-    return None
+from core.llm_gateway import get_llm
+from skills.job_scorer import score_jobs
+
+scored = score_jobs(profile, jobs, llm=get_llm(temperature=0.1, model_size="small"))
 ```
 
-Always handle `None` with a deterministic fallback.
+`get_llm()` auto-discovers an available provider from the environment and
+returns a cached singleton keyed by `(provider, model, temperature)`. Skills
+take an explicit `llm` argument so they stay testable with a stub/mock model
+or their deterministic equivalents (e.g. `score_jobs_heuristic`,
+`draft_messages_template`).
+
+## Adding a provider to the gateway
+
+1. Add a `PROVIDER_REGISTRY` entry (or an item in `_LONG_TAIL`) in
+   `core/llm_gateway.py` with its `class`, `package`, `env_keys`, and
+   `default_model`.
+2. Add a dedicated handler to `_HANDLERS` if the constructor signature is
+   non-standard (otherwise the generic pydantic/introspection path is used).
+3. Document the new key(s) in `.env.example`, and optionally add the package
+   to `scripts/install_providers.sh`.
+
+Run `python -m remote_recruiter_ai diagnose` to validate the new provider.
 
 ## Prompts
 

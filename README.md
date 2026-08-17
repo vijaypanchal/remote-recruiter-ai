@@ -2,7 +2,7 @@
 
 An open-source, autonomous AI recruiting agent built with **LangChain + LangGraph**. It turns a single candidate input — a LinkedIn profile URL or a CV/PDF — into a curated shortlist of well-matched remote jobs, identifies the right recruiter or HR contact for each, and drafts personalised InMail messages for human approval.
 
-> All external integrations (LinkedIn scraping, Playwright recruiter discovery, real PDF parsing) have clean function signatures with mock fallbacks, so the full pipeline runs end-to-end immediately for testing — no API keys required.
+> All external integrations (LinkedIn scraping, Playwright recruiter discovery, real PDF parsing) have clean function signatures with mock fallbacks, so the pipeline is end-to-end testable. The LLM-backed scoring and drafting steps use the provider-agnostic gateway in `core/llm_gateway.py` and require at least one API key (or a local Ollama / OpenAI-compatible endpoint).
 
 ---
 
@@ -10,9 +10,10 @@ An open-source, autonomous AI recruiting agent built with **LangChain + LangGrap
 
 - **Parse** a LinkedIn URL or CV/PDF into a structured profile (PyPDF2 + regex fallback)
 - **Search** for remote job postings (mock job board included out of the box)
-- **Score** each job 0–100 against the profile (LLM when configured, deterministic heuristic otherwise)
+- **Score** each job 0–100 against the profile via the provider-agnostic LLM gateway
 - **Find** the best recruiter/HR contact per job (Playwright stub + mock contacts)
-- **Draft** professional InMail messages (LLM `ChatPromptTemplate` + template fallback)
+- **Draft** professional InMail messages via the provider-agnostic LLM gateway
+- **Auto-discover** any of 50+ LLM providers from your `.env` keys (no code changes)
 - **Approve / Edit / Reject** each draft through a human-in-the-loop interrupt before anything is finalised
 - File-based logging to `logs/agent.log`
 
@@ -45,6 +46,10 @@ RemoteRecruiterAI/
 ├── pyproject.toml            # Project metadata + dependencies (for uv)
 ├── requirements.txt          # Pip-style dependency list
 ├── main.py                   # Entry point: env, logging, graph init, CLI loop
+├── remote_recruiter_ai.py    # `python -m` dispatcher (diagnose subcommand)
+├── core/
+│   ├── __init__.py
+│   └── llm_gateway.py        # Provider-agnostic LLM factory + diagnostics
 ├── graph/
 │   ├── __init__.py
 │   ├── state.py              # AgentState TypedDict
@@ -54,13 +59,15 @@ RemoteRecruiterAI/
 │   ├── __init__.py
 │   ├── profile_parser.py     # PyPDF2 + regex profile extraction
 │   ├── job_searcher.py       # Mock remote job search (scraper hook)
-│   ├── job_scorer.py         # LLM / heuristic 0–100 scoring
+│   ├── job_scorer.py         # Provider-agnostic LLM scoring (+ heuristic)
 │   ├── recruiter_finder.py   # Playwright stub + mock HR contacts
-│   └── message_drafter.py    # LLM / template InMail drafting
+│   └── message_drafter.py    # Provider-agnostic LLM drafting (+ template)
 ├── prompts/
 │   ├── scorer_prompt.txt
 │   ├── drafter_prompt.txt
 │   └── orchestrator_prompt.txt
+├── scripts/
+│   └── install_providers.sh  # Install optional provider packages
 ├── memory/
 │   ├── profile.json          # Runtime memory (git-ignored contents)
 │   └── career_memory.json
@@ -111,18 +118,48 @@ Copy `.env.example` to `.env` and set your values:
 cp .env.example .env
 ```
 
-| Variable              | Description                                      | Default |
-|-----------------------|--------------------------------------------------|---------|
-| `LLM_PROVIDER`        | `anthropic` or `openai`                          | `anthropic` |
-| `ANTHROPIC_API_KEY`   | Anthropic API key                                | —       |
-| `OPENAI_API_KEY`      | OpenAI API key                                   | —       |
-| `ANTHROPIC_MODEL`     | Optional Anthropic model override                | `claude-3-5-sonnet-latest` |
-| `OPENAI_MODEL`        | Optional OpenAI model override                   | `gpt-4o-mini` |
-| `LOG_LEVEL`           | Logging verbosity (`DEBUG`…`CRITICAL`)           | `INFO`  |
+The **provider-agnostic LLM gateway** (`core/llm_gateway.py`) auto-discovers
+available providers from the keys you set, verifies the matching LangChain
+package is installed (probing Ollama reachability for local models), and selects
+the best model by priority: OpenRouter → LiteLLM → OpenAI → Anthropic → Google →
+Groq → Mistral → DeepSeek → Cohere → Bedrock → Azure → Ollama →
+OpenAI-compatible → (remaining registry order). Switching providers is a
+pure `.env` change.
 
-**No API key is required to run the pipeline.** When no LLM is configured,
-the scorer falls back to a deterministic skill-overlap heuristic and the
-drafter falls back to a professional message template.
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `LLM_PROVIDER` | Explicit provider override (`auto` if unset) | `auto` |
+| `LLM_MODEL_SIZE` | Model tier: `large` / `small` / `reasoning` / `fast` | `large` |
+| `MODEL_NAME` | Global model-name override (provider-specific keys also honoured) | provider default |
+| `LLM_TEMPERATURE` | Global temperature override | `0.3` |
+| `OPENAI_API_KEY` | OpenAI key | — |
+| `ANTHROPIC_API_KEY` | Anthropic key | — |
+| `GOOGLE_API_KEY` | Google Gemini key | — |
+| `GROQ_API_KEY` | Groq key | — |
+| `OPENROUTER_API_KEY` | OpenRouter router key (unlocks 100+ models) | — |
+| `OLLAMA_BASE_URL` | Local Ollama endpoint (keyless) | `http://localhost:11434` |
+| `OPENAI_COMPATIBLE_BASE_URL` | Any OpenAI-compatible endpoint (vLLM, LocalAI, …) | — |
+| `LOG_LEVEL` | Logging verbosity (`DEBUG`…`CRITICAL`) | `INFO` |
+
+Model tiers used by the agent nodes:
+
+| Node | `model_size` | `temperature` |
+|------|--------------|---------------|
+| `score_node` | `small` | `0.1` |
+| `draft_node` / re-draft | `large` | `0.7` |
+
+The scorer and drafter **require an LLM**; a provider failure is surfaced as an
+error rather than silently downgrading quality. Deterministic equivalents
+(`score_jobs_heuristic`, `draft_messages_template`) remain available for tests.
+
+### Provider diagnostics
+
+```bash
+uv run python -m remote_recruiter_ai diagnose
+```
+
+Prints a per-provider ✅/⚠️/❌ table of credentials, package availability, and the
+auto-selected provider.
 
 ---
 

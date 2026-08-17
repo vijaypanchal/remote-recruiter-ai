@@ -50,28 +50,56 @@ Copy the template and edit values:
 cp .env.example .env
 ```
 
-| Variable              | Required | Description                              |
-|-----------------------|----------|------------------------------------------|
-| `LLM_PROVIDER`        | No       | `anthropic` or `openai`                  |
-| `ANTHROPIC_API_KEY`   | No       | Anthropic API key                         |
-| `OPENAI_API_KEY`      | No       | OpenAI API key                            |
-| `ANTHROPIC_MODEL`     | No       | Anthropic model override                  |
-| `OPENAI_MODEL`        | No       | OpenAI model override                     |
+The **provider-agnostic LLM gateway** (`core/llm_gateway.py`) auto-discovers a
+provider from the keys you set. At least one provider is required for the
+LLM-backed scoring and drafting steps, though the rest of the pipeline runs
+without keys. Key variables:
+
+| Variable              | Required | Description |
+|-----------------------|----------|-------------|
+| `LLM_PROVIDER`        | No       | Explicit provider override (`auto` if unset) |
+| `LLM_MODEL_SIZE`      | No       | `large` / `small` / `reasoning` / `fast` (default `large`) |
+| `MODEL_NAME`          | No       | Global model-name override |
+| `LLM_TEMPERATURE`     | No       | Global temperature override (default `0.3`) |
+| `OPENAI_API_KEY`      | No       | OpenAI key |
+| `ANTHROPIC_API_KEY`   | No       | Anthropic key |
+| `GOOGLE_API_KEY`      | No       | Google Gemini key |
+| `GROQ_API_KEY`        | No       | Groq key |
+| `OPENROUTER_API_KEY`  | No       | OpenRouter router key |
+| `OLLAMA_BASE_URL`     | No       | Keyless local Ollama endpoint |
+| `OPENAI_COMPATIBLE_BASE_URL` | No | Any OpenAI-compatible endpoint |
 | `LOG_LEVEL`           | No       | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 
-No keys are required: unconfigured LLM paths fall back to deterministic
-heuristics and message templates.
+Provider-specific model overrides are also honoured (e.g. `OPENAI_MODEL`,
+`ANTHROPIC_MODEL`, `GOOGLE_MODEL`, `GROQ_MODEL`, `OLLAMA_MODEL`). See
+`.env.example` for the full list.
+
+### Installing optional providers
+
+The default install ships OpenAI, Anthropic, Google, and Groq. Every other
+provider (50+ total) is optional and can be installed together with:
+
+```bash
+bash scripts/install_providers.sh
+```
+
+The gateway skips, with a warning, any provider whose key is set but whose
+LangChain package is not installed.
 
 ## Verifying the install
 
 ```bash
 uv run python -c "from graph.workflow import build_graph; build_graph(); print('OK')"
+uv run python -m remote_recruiter_ai diagnose
 ```
 
 Expected output:
 
 ```
 OK
+🔍 LLM Provider Diagnostics
+...
+📊 Auto-selected: <provider> (<model>) [priority: N]
 ```
 
 ## Troubleshooting
@@ -93,13 +121,12 @@ uv sync
 python -m pip install --upgrade --force-reinstall pydantic pydantic-core
 ```
 
-### Key must be set if LLM_PROVIDER is configured
+### No LLM providers available
 
-The entry point only constructs an LLM when the matching key is present and
-is not the placeholder `your_key_here`. Otherwise it logs
+`main.py` resolves the LLM once at startup and raises
+`LLMGatewayError("No LLM providers available. Please set at least one API key
+or install Ollama locally.")` if nothing is configured. Set at least one key in
+`.env`, run Ollama, or point `OPENAI_COMPATIBLE_BASE_URL` at a local endpoint.
 
-```
-No LLM configured; nodes will use deterministic fallbacks.
-```
-
-which is expected for keyless testing.
+Run `python -m remote_recruiter_ai diagnose` to see exactly which provider is
+missing a credential versus missing a package.

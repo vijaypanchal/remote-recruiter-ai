@@ -106,7 +106,7 @@ from graph.workflow import build_graph
 
 async def demo():
     graph = build_graph()
-    config = {"configurable": {"thread_id": "demo-1", "llm": None}}
+    config = {"configurable": {"thread_id": "demo-1"}}
     state = {"user_input": ""}  # sample profile
 
     result = await graph.ainvoke(state, config=config)
@@ -124,7 +124,10 @@ asyncio.run(demo())
 
 ## Notes
 
-- The LLM instance is injected via `config["configurable"]["llm"]`; pass
-  `None` to use deterministic fallbacks (see `docs/architecture.md`).
+- The LLM is resolved inside the nodes via `core.llm_gateway.get_llm()`, which
+  auto-selects a provider from your `.env` keys (see `docs/architecture.md`).
+  Set `LLM_PROVIDER` to override the provider, or `LLM_MODEL_SIZE` /
+  `LLM_TEMPERATURE` to tune model selection — no code changes required.
+- Run `python -m remote_recruiter_ai diagnose` for a live provider status table.
 - Logs are written to `logs/agent.log` and mirrored to the console at the
   level set by `LOG_LEVEL`.
