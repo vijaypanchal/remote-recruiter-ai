@@ -20,20 +20,45 @@ from core.llm_gateway import get_llm
 
 logger = logging.getLogger(__name__)
 
+# FIX #4: Default fallback prompt (embedded)
+_DEFAULT_DRAFTER_PROMPT = """You are a professional recruiter writing personalized outreach.
+
+Compose a concise, warm InMail message to the recruiter for this job opportunity.
+- Address the recruiter by name
+- Reference the specific role and company
+- Highlight 2-3 matching skills from the candidate's background
+- Express genuine interest
+- Keep it under 150 words
+- Professional but personable tone
+
+Return only the message text, nothing else."""
+
 _PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "drafter_prompt.txt"
 
 
 def _load_drafter_prompt() -> str:
-    """Load the drafter prompt template from disk.
+    """Load the drafter prompt template from disk, with fallback.
+
+    First attempts to load from prompts/drafter_prompt.txt, then falls back
+    to embedded default if file is missing or unreadable.
 
     Returns:
-        The prompt template text, or an empty string if unavailable.
+        The prompt template text (never empty).
     """
     try:
-        return _PROMPT_PATH.read_text(encoding="utf-8")
+        text = _PROMPT_PATH.read_text(encoding="utf-8")
+        if text.strip():
+            logger.info("Loaded drafter prompt from disk: %s", _PROMPT_PATH)
+            return text
     except OSError as exc:
-        logger.warning("Could not read drafter prompt: %s", exc)
-        return ""
+        logger.warning(
+            "Could not read drafter prompt from %s: %s. Using embedded default.",
+            _PROMPT_PATH,
+            exc,
+        )
+
+    logger.info("Using embedded default drafter prompt (file not found or empty).")
+    return _DEFAULT_DRAFTER_PROMPT
 
 
 def _draft_with_llm(
@@ -65,7 +90,7 @@ def _draft_with_llm(
             "cannot draft messages with the LLM."
         )
 
-    from langchain_core.messages import SystemMessage, HumanMessage
+    from langchain_core.messages import HumanMessage, SystemMessage
 
     results: List[Dict[str, Any]] = []
     for job in jobs:

@@ -13,14 +13,16 @@ import asyncio
 import logging
 import os
 import sys
+import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
 from dotenv import load_dotenv
 from langgraph.types import Command
 
-from graph.workflow import build_graph
 from core.llm_gateway import get_llm
+from graph.workflow import build_graph
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +62,14 @@ def _print_drafts(drafts: List[Dict[str, Any]]) -> None:
     print("=" * 72)
     for idx, draft in enumerate(drafts, start=1):
         recruiter = draft.get("recruiter", {})
-        print(f"\n[{idx}] {draft.get('job_title', 'Unknown')} @ "
-              f"{draft.get('company', 'Unknown')}")
-        print(f"    To: {recruiter.get('name', 'Unknown')} "
-              f"({recruiter.get('email', '')})")
+        print(
+            f"\n[{idx}] {draft.get('job_title', 'Unknown')} @ "
+            f"{draft.get('company', 'Unknown')}"
+        )
+        print(
+            f"    To: {recruiter.get('name', 'Unknown')} "
+            f"({recruiter.get('email', '')})"
+        )
         print("    " + "-" * 62)
         print("    " + (draft.get("message", "") or "").replace("\n", "\n    "))
     print("\n" + "=" * 72)
@@ -72,41 +78,90 @@ def _print_drafts(drafts: List[Dict[str, Any]]) -> None:
 def _extract_interrupt_value(result: Dict[str, Any]) -> Any:
     """Extract the interrupt payload from an interrupted graph result.
 
+    Handles multiple interrupt formats returned by LangGraph:
+    - List of Interrupt objects with .value attribute
+    - Single Interrupt object with .value attribute
+    - Direct dict/string payload
+
     Args:
         result: The result dict returned by ``graph.ainvoke``.
 
     Returns:
-        The interrupt payload (an ``Interrupt.value`` when available), or
-        ``None`` if the result is not an interrupt.
+        The interrupt payload value, or None if not an interrupt.
     """
     interrupts = result.get("__interrupt__")
     if not interrupts:
         return None
 
+    # FIX #3: Handle list of interrupts (current LangGraph format)
     if isinstance(interrupts, list):
+        if not interrupts:
+            return None
+
         first = interrupts[0]
-        # In current LangGraph, each element is an ``Interrupt`` with a
-        # ``.value`` attribute; fall back to the raw element.
-        return getattr(first, "value", first)
+
+        # Try to extract .value attribute from Interrupt object
+        if hasattr(first, "value"):
+            return first.value
+
+        # Fall back to raw element if no .value attribute
+        return first
+
+    # FIX #3: Handle single interrupt object (future compatibility)
+    if hasattr(interrupts, "value"):
+        return interrupts.value
+
+    # FIX #3: Handle direct dict/string payload (fallback)
+    if isinstance(interrupts, (dict, str)):
+        return interrupts
+
+    # Log warning for unexpected types
+    logger.warning(
+        "Unexpected interrupt type: %s. Attempting raw return.",
+        type(interrupts).__name__,
+    )
     return interrupts
 
 
 def _ask_decision() -> Dict[str, Any]:
-    """Prompt the user for an approval decision.
+    """Prompt the user for an approval decision with validation.
+
+    Validates input and re-prompts if invalid. Never silently defaults.
 
     Returns:
-        A dict with ``decision`` and ``note`` keys suitable for resuming the
-        graph via ``Command(resume=...)``.
+        A dict with ``decision`` (APPROVE/EDIT/REJECT) and optional ``note``
+        keys suitable for resuming the graph via ``Command(resume=...)``.
     """
-    print("\nDecision options: APPROVE | EDIT | REJECT")
-    raw = input("Your decision: ").strip().upper()
-    decision = raw if raw in ("APPROVE", "EDIT", "REJECT") else "APPROVE"
+    valid_decisions = ("APPROVE", "EDIT", "REJECT")
+
+    # FIX #9: Validate input with loop until valid
+    while True:
+        print("\nDecision options: APPROVE | EDIT | REJECT")
+        raw = input("Your decision: ").strip().upper()
+
+        if raw in valid_decisions:
+            decision = raw
+            break
+        else:
+            # Provide clear feedback on invalid input
+            print(
+                f"  ✗ Invalid decision: '{raw}'\n"
+                f"  Please choose one of: {', '.join(valid_decisions)}"
+            )
 
     note = ""
     if decision == "EDIT":
         note = input(
             "Revision note (optional, press Enter to simply regenerate): "
         ).strip()
+        if note:
+            logger.info("User provided revision note: %s", note[:100])
+
+    logger.info(
+        "User decision: %s%s",
+        decision,
+        f" (note: {note[:50]}...)" if note else "",
+    )
     return {"decision": decision, "note": note}
 
 
@@ -174,6 +229,11 @@ async def main() -> None:
     print(" Type 'exit' or 'quit' at the prompt to stop.")
     print("=====================================================")
 
+    # FIX #7: Generate unique session ID (survives CLI restarts)
+    session_id = str(uuid.uuid4())[:8]
+    session_start = datetime.now().isoformat()
+    logger.info("CLI session started: %s (session_id: %s)", session_start, session_id)
+
     thread_counter = 0
     while True:
         try:
@@ -192,7 +252,10 @@ async def main() -> None:
             user_input = ""
 
         thread_counter += 1
-        thread_id = f"cli-{thread_counter}"
+        # FIX #7: Use session ID + counter + timestamp for guaranteed uniqueness
+        thread_id = (
+            f"cli-{session_id}-{thread_counter}-{int(datetime.now().timestamp())}"
+        )
 
         logger.info("Starting run %s with input: %s", thread_id, user_input[:60])
         try:

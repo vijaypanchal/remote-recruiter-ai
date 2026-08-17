@@ -16,4 +16,19 @@ dependencies = [
     "PyPDF2>=3.0.0",
     "pydantic>=2.7.0",
     "python-dotenv>=1.0.0",
+    "langchain-deepseek>=1.1.0",
+    "isort>=8.0.1",
+    "black>=26.5.1",
+]
+
+[project.optional-dependencies]
+all-providers = [
+    "langchain-aws>=1.7.1",
+    "langchain-baseten>=0.2.3",
+    "langchain-cohere>=0.6.0",
+    "langchain-deepseek>=1.1.0",
+    "langchain-litellm>=0.6.4",
+    "langchain-mistralai>=1.1.6",
+    "langchain-ollama>=1.1.0",
+    "langchain-openrouter>=0.2.8",
 ]

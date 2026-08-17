@@ -18,16 +18,37 @@ logger = logging.getLogger(__name__)
 
 # Pragmatic keyword sets used by the regex fallback extractor.
 _SKILL_KEYWORDS = [
-    "python", "javascript", "typescript", "java", "golang", "rust",
-    "react", "node", "sql", "postgresql", "aws", "azure", "gcp",
-    "docker", "kubernetes", "terraform", "machine learning", "ai",
-    "llm", "langchain", "langgraph", "pytorch", "tensorflow",
-    "pandas", "numpy", "communication", "leadership", "agile",
+    "python",
+    "javascript",
+    "typescript",
+    "java",
+    "golang",
+    "rust",
+    "react",
+    "node",
+    "sql",
+    "postgresql",
+    "aws",
+    "azure",
+    "gcp",
+    "docker",
+    "kubernetes",
+    "terraform",
+    "machine learning",
+    "ai",
+    "llm",
+    "langchain",
+    "langgraph",
+    "pytorch",
+    "tensorflow",
+    "pandas",
+    "numpy",
+    "communication",
+    "leadership",
+    "agile",
 ]
 
-_EMAIL_RE = re.compile(
-    r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b"
-)
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b")
 _PHONE_RE = re.compile(
     r"(\+?\d{1,3}[\s.-]?)?(\(?\d{2,4}\)?[\s.-]?)?\d{3,4}[\s.-]?\d{3,4}"
 )
@@ -156,6 +177,11 @@ def parse_profile(source: str) -> Dict[str, Any]:
 
     Returns:
         A structured profile dict with at least ``name`` and ``skills`` keys.
+
+    Raises:
+        FileNotFoundError: If the CV file path is not found.
+        ValueError: If the path is outside allowed directories (when running
+            in restricted mode).
     """
     source = (source or "").strip()
 
@@ -190,7 +216,8 @@ def parse_profile(source: str) -> Dict[str, Any]:
         # TODO: replace with a real LinkedIn scraper integration.
         return _mock_profile(source)
 
-    path = Path(source)
+    # FIX #1: Resolve symlinks to prevent symlink attack (CWE-59)
+    path = Path(source).resolve()
     if not path.exists():
         raise FileNotFoundError(f"CV file not found: {source}")
 

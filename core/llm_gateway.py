@@ -33,8 +33,15 @@ from typing import Any, Dict, List, Optional
 from dotenv import load_dotenv
 from langchain_core.language_models import BaseChatModel
 
+from core.log_redaction import install_log_redaction
+
 # Make ``.env`` values available before any provider detection runs.
 load_dotenv()
+
+# Defense-in-depth: mask credential-shaped tokens in every log record so a
+# secret can never reach disk/console even if a future code path
+# accidentally interpolates one into a log message.
+install_log_redaction()
 
 logger = logging.getLogger(__name__)
 
@@ -411,41 +418,216 @@ PROVIDER_REGISTRY: Dict[str, Dict[str, Any]] = {
 # single sensible default, and users can override via ``MODEL_NAME`` or the
 # provider-specific ``<PROVIDER>_MODEL``/``<PROVIDER>_API_KEY`` convention.
 _LONG_TAIL: Dict[str, Dict[str, Any]] = {
-    "abso": {"class": "ChatAbso", "package": "langchain_abso", "env_keys": ["ABSO_API_KEY"], "default_model": "abso-chat"},
-    "ai21": {"class": "ChatAI21", "package": "langchain_ai21", "env_keys": ["AI21_API_KEY"], "default_model": "jamba-1.5-large"},
-    "baseten": {"class": "ChatBaseten", "package": "langchain_baseten", "env_keys": ["BASETEN_API_KEY"], "default_model": "meta-llama/Meta-Llama-3.1-70B-Instruct"},
-    "cerebras": {"class": "ChatCerebras", "package": "langchain_cerebras", "env_keys": ["CEREBRAS_API_KEY"], "default_model": "llama3.1-8b"},
-    "cloudflare": {"class": "ChatCloudflare", "package": "langchain_cloudflare", "env_keys": ["CLOUDFLARE_API_TOKEN"], "default_model": "@cf/meta/llama-3.1-8b-instruct"},
-    "contextual": {"class": "ChatContextual", "package": "langchain_contextual", "env_keys": ["CONTEXTUAL_API_KEY"], "default_model": "contextual-1"},
-    "crusoe": {"class": "ChatCrusoe", "package": "langchain_crusoe", "env_keys": ["CRUSOE_API_KEY"], "default_model": "meta-llama/Meta-Llama-3.1-70B-Instruct"},
-    "databricks": {"class": "ChatDatabricks", "package": "langchain_databricks", "env_keys": ["DATABRICKS_TOKEN"], "default_model": "databricks-dbrx-instruct"},
-    "featherless": {"class": "ChatFeatherless", "package": "langchain_featherless", "env_keys": ["FEATHERLESS_API_KEY"], "default_model": "meta-llama/Meta-Llama-3.1-8B-Instruct"},
-    "fireworks": {"class": "ChatFireworks", "package": "langchain_fireworks", "env_keys": ["FIREWORKS_API_KEY"], "default_model": "accounts/fireworks/models/llama-v3p1-70b-instruct"},
-    "vertex": {"class": "ChatVertexAI", "package": "langchain_google_vertexai", "env_keys": ["GOOGLE_APPLICATION_CREDENTIALS"], "default_model": "gemini-1.5-pro"},
-    "gradient": {"class": "ChatGradient", "package": "langchain_gradient", "env_keys": ["GRADIENT_ACCESS_TOKEN"], "default_model": "gradient-chat"},
-    "greennode": {"class": "ChatGreenNode", "package": "langchain_greennode", "env_keys": ["GREENNODE_API_KEY"], "default_model": "GreenNode"},
-    "huggingface": {"class": "ChatHuggingFace", "package": "langchain_huggingface", "env_keys": ["HUGGINGFACEHUB_API_TOKEN"], "default_model": "meta-llama/Meta-Llama-3.1-8B-Instruct"},
-    "ibm": {"class": "ChatWatsonx", "package": "langchain_ibm", "env_keys": ["WATSONX_API_KEY"], "default_model": "ibm/granite-13b-chat-v2"},
-    "kinetica": {"class": "ChatKinetica", "package": "langchain_kinetica", "env_keys": ["KINETICA_API_KEY"], "default_model": "kinetica-chat"},
-    "modelscope": {"class": "ChatModelScope", "package": "langchain_modelscope", "env_keys": ["MODELSCOPE_API_KEY"], "default_model": "qwen/qwen2.5-72b-instruct"},
-    "naver": {"class": "ChatNaver", "package": "langchain_naver", "env_keys": ["NAVER_API_KEY"], "default_model": "hyperclovax"},
-    "nebius": {"class": "ChatNebius", "package": "langchain_nebius", "env_keys": ["NEBIUS_API_KEY"], "default_model": "meta-llama/Meta-Llama-3.1-70B-Instruct"},
-    "netmind": {"class": "ChatNetmind", "package": "langchain_netmind", "env_keys": ["NETMIND_API_KEY"], "default_model": "netmind-chat"},
-    "nvidia": {"class": "ChatNVIDIA", "package": "langchain_nvidia", "env_keys": ["NVIDIA_API_KEY"], "default_model": "meta/llama-3.1-70b-instruct"},
-    "oci": {"class": "ChatOCIGenAI", "package": "langchain_oci", "env_keys": ["OCI_CONFIG_FILE"], "default_model": "cohere.command-r-plus"},
-    "parallel": {"class": "ChatParallel", "package": "langchain_parallel", "env_keys": ["PARALLEL_API_KEY"], "default_model": "parallel-chat"},
-    "pipeshift": {"class": "ChatPipeshift", "package": "langchain_pipeshift", "env_keys": ["PIPESHIFT_API_KEY"], "default_model": "meta-llama/Meta-Llama-3.1-8B-Instruct"},
-    "predictionguard": {"class": "ChatPredictionGuard", "package": "langchain_predictionguard", "env_keys": ["PREDICTIONGUARD_API_KEY"], "default_model": "PredictionGuard"},
-    "qwen": {"class": "ChatQwen", "package": "langchain_qwen", "env_keys": ["DASHSCOPE_API_KEY"], "default_model": "qwen-plus"},
-    "runpod": {"class": "ChatRunPod", "package": "langchain_runpod", "env_keys": ["RUNPOD_API_KEY"], "default_model": "runpod-vllm"},
-    "sambanova": {"class": "ChatSambaNova", "package": "langchain_sambanova", "env_keys": ["SAMBANOVA_API_KEY"], "default_model": "Meta-Llama-3.1-70B-Instruct"},
-    "seekrflow": {"class": "ChatSeekrFlow", "package": "langchain_seekrflow", "env_keys": ["SEEKRFLOW_API_KEY"], "default_model": "seekr-chat"},
-    "together": {"class": "ChatTogether", "package": "langchain_together", "env_keys": ["TOGETHER_API_KEY"], "default_model": "meta-llama/Meta-Llama-3.1-70B-Instruct-Turbo"},
-    "upstage": {"class": "ChatUpstage", "package": "langchain_upstage", "env_keys": ["UPSTAGE_API_KEY"], "default_model": "solar-pro"},
-    "vllm": {"class": "ChatVLLM", "package": "langchain_vllm", "env_keys": ["VLLM_BASE_URL"], "default_model": "meta-llama/Meta-Llama-3.1-8B-Instruct"},
-    "writer": {"class": "ChatWriter", "package": "langchain_writer", "env_keys": ["WRITER_API_KEY"], "default_model": "palmyra-x-004"},
-    "xai": {"class": "ChatXAI", "package": "langchain_xai", "env_keys": ["XAI_API_KEY"], "default_model": "grok-beta"},
-    "xinference": {"class": "ChatXinference", "package": "langchain_xinference", "env_keys": ["XINFERENCE_BASE_URL"], "default_model": "qwen2.5-instruct"},
+    "abso": {
+        "class": "ChatAbso",
+        "package": "langchain_abso",
+        "env_keys": ["ABSO_API_KEY"],
+        "default_model": "abso-chat",
+    },
+    "ai21": {
+        "class": "ChatAI21",
+        "package": "langchain_ai21",
+        "env_keys": ["AI21_API_KEY"],
+        "default_model": "jamba-1.5-large",
+    },
+    "baseten": {
+        "class": "ChatBaseten",
+        "package": "langchain_baseten",
+        "env_keys": ["BASETEN_API_KEY"],
+        "default_model": "meta-llama/Meta-Llama-3.1-70B-Instruct",
+    },
+    "cerebras": {
+        "class": "ChatCerebras",
+        "package": "langchain_cerebras",
+        "env_keys": ["CEREBRAS_API_KEY"],
+        "default_model": "llama3.1-8b",
+    },
+    "cloudflare": {
+        "class": "ChatCloudflare",
+        "package": "langchain_cloudflare",
+        "env_keys": ["CLOUDFLARE_API_TOKEN"],
+        "default_model": "@cf/meta/llama-3.1-8b-instruct",
+    },
+    "contextual": {
+        "class": "ChatContextual",
+        "package": "langchain_contextual",
+        "env_keys": ["CONTEXTUAL_API_KEY"],
+        "default_model": "contextual-1",
+    },
+    "crusoe": {
+        "class": "ChatCrusoe",
+        "package": "langchain_crusoe",
+        "env_keys": ["CRUSOE_API_KEY"],
+        "default_model": "meta-llama/Meta-Llama-3.1-70B-Instruct",
+    },
+    "databricks": {
+        "class": "ChatDatabricks",
+        "package": "langchain_databricks",
+        "env_keys": ["DATABRICKS_TOKEN"],
+        "default_model": "databricks-dbrx-instruct",
+    },
+    "featherless": {
+        "class": "ChatFeatherless",
+        "package": "langchain_featherless",
+        "env_keys": ["FEATHERLESS_API_KEY"],
+        "default_model": "meta-llama/Meta-Llama-3.1-8B-Instruct",
+    },
+    "fireworks": {
+        "class": "ChatFireworks",
+        "package": "langchain_fireworks",
+        "env_keys": ["FIREWORKS_API_KEY"],
+        "default_model": "accounts/fireworks/models/llama-v3p1-70b-instruct",
+    },
+    "vertex": {
+        "class": "ChatVertexAI",
+        "package": "langchain_google_vertexai",
+        "env_keys": ["GOOGLE_APPLICATION_CREDENTIALS"],
+        "default_model": "gemini-1.5-pro",
+    },
+    "gradient": {
+        "class": "ChatGradient",
+        "package": "langchain_gradient",
+        "env_keys": ["GRADIENT_ACCESS_TOKEN"],
+        "default_model": "gradient-chat",
+    },
+    "greennode": {
+        "class": "ChatGreenNode",
+        "package": "langchain_greennode",
+        "env_keys": ["GREENNODE_API_KEY"],
+        "default_model": "GreenNode",
+    },
+    "huggingface": {
+        "class": "ChatHuggingFace",
+        "package": "langchain_huggingface",
+        "env_keys": ["HUGGINGFACEHUB_API_TOKEN"],
+        "default_model": "meta-llama/Meta-Llama-3.1-8B-Instruct",
+    },
+    "ibm": {
+        "class": "ChatWatsonx",
+        "package": "langchain_ibm",
+        "env_keys": ["WATSONX_API_KEY"],
+        "default_model": "ibm/granite-13b-chat-v2",
+    },
+    "kinetica": {
+        "class": "ChatKinetica",
+        "package": "langchain_kinetica",
+        "env_keys": ["KINETICA_API_KEY"],
+        "default_model": "kinetica-chat",
+    },
+    "modelscope": {
+        "class": "ChatModelScope",
+        "package": "langchain_modelscope",
+        "env_keys": ["MODELSCOPE_API_KEY"],
+        "default_model": "qwen/qwen2.5-72b-instruct",
+    },
+    "naver": {
+        "class": "ChatNaver",
+        "package": "langchain_naver",
+        "env_keys": ["NAVER_API_KEY"],
+        "default_model": "hyperclovax",
+    },
+    "nebius": {
+        "class": "ChatNebius",
+        "package": "langchain_nebius",
+        "env_keys": ["NEBIUS_API_KEY"],
+        "default_model": "meta-llama/Meta-Llama-3.1-70B-Instruct",
+    },
+    "netmind": {
+        "class": "ChatNetmind",
+        "package": "langchain_netmind",
+        "env_keys": ["NETMIND_API_KEY"],
+        "default_model": "netmind-chat",
+    },
+    "nvidia": {
+        "class": "ChatNVIDIA",
+        "package": "langchain_nvidia",
+        "env_keys": ["NVIDIA_API_KEY"],
+        "default_model": "meta/llama-3.1-70b-instruct",
+    },
+    "oci": {
+        "class": "ChatOCIGenAI",
+        "package": "langchain_oci",
+        "env_keys": ["OCI_CONFIG_FILE"],
+        "default_model": "cohere.command-r-plus",
+    },
+    "parallel": {
+        "class": "ChatParallel",
+        "package": "langchain_parallel",
+        "env_keys": ["PARALLEL_API_KEY"],
+        "default_model": "parallel-chat",
+    },
+    "pipeshift": {
+        "class": "ChatPipeshift",
+        "package": "langchain_pipeshift",
+        "env_keys": ["PIPESHIFT_API_KEY"],
+        "default_model": "meta-llama/Meta-Llama-3.1-8B-Instruct",
+    },
+    "predictionguard": {
+        "class": "ChatPredictionGuard",
+        "package": "langchain_predictionguard",
+        "env_keys": ["PREDICTIONGUARD_API_KEY"],
+        "default_model": "PredictionGuard",
+    },
+    "qwen": {
+        "class": "ChatQwen",
+        "package": "langchain_qwen",
+        "env_keys": ["DASHSCOPE_API_KEY"],
+        "default_model": "qwen-plus",
+    },
+    "runpod": {
+        "class": "ChatRunPod",
+        "package": "langchain_runpod",
+        "env_keys": ["RUNPOD_API_KEY"],
+        "default_model": "runpod-vllm",
+    },
+    "sambanova": {
+        "class": "ChatSambaNova",
+        "package": "langchain_sambanova",
+        "env_keys": ["SAMBANOVA_API_KEY"],
+        "default_model": "Meta-Llama-3.1-70B-Instruct",
+    },
+    "seekrflow": {
+        "class": "ChatSeekrFlow",
+        "package": "langchain_seekrflow",
+        "env_keys": ["SEEKRFLOW_API_KEY"],
+        "default_model": "seekr-chat",
+    },
+    "together": {
+        "class": "ChatTogether",
+        "package": "langchain_together",
+        "env_keys": ["TOGETHER_API_KEY"],
+        "default_model": "meta-llama/Meta-Llama-3.1-70B-Instruct-Turbo",
+    },
+    "upstage": {
+        "class": "ChatUpstage",
+        "package": "langchain_upstage",
+        "env_keys": ["UPSTAGE_API_KEY"],
+        "default_model": "solar-pro",
+    },
+    "vllm": {
+        "class": "ChatVLLM",
+        "package": "langchain_vllm",
+        "env_keys": ["VLLM_BASE_URL"],
+        "default_model": "meta-llama/Meta-Llama-3.1-8B-Instruct",
+    },
+    "writer": {
+        "class": "ChatWriter",
+        "package": "langchain_writer",
+        "env_keys": ["WRITER_API_KEY"],
+        "default_model": "palmyra-x-004",
+    },
+    "xai": {
+        "class": "ChatXAI",
+        "package": "langchain_xai",
+        "env_keys": ["XAI_API_KEY"],
+        "default_model": "grok-beta",
+    },
+    "xinference": {
+        "class": "ChatXinference",
+        "package": "langchain_xinference",
+        "env_keys": ["XINFERENCE_BASE_URL"],
+        "default_model": "qwen2.5-instruct",
+    },
 }
 
 # Expand the long-tail entries into the full registry schema.
@@ -536,12 +718,12 @@ def _discover(force: bool = False) -> Dict[str, Dict[str, Any]]:
             continue
 
         if not _package_available(name):
+            # Never log the credential value itself — only that it is set.
             logger.warning(
-                "Provider '%s' detected (%s=%s) but its package '%s' is not "
+                "Provider '%s' detected (%s) but its package '%s' is not "
                 "installed; skipping.",
                 name,
-                env_key,
-                _env(env_key) if env_key else "",
+                f"{env_key} is set" if env_key else "keyless credentials detected",
                 config["package"],
             )
             continue
@@ -595,7 +777,9 @@ def discover_available_providers(force: bool = False) -> Dict[str, Dict[str, Any
 _instances: Dict[tuple, BaseChatModel] = {}
 
 
-def _h_openai(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_openai(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
@@ -606,7 +790,9 @@ def _h_openai(provider: str, model: str, temperature: float, kwargs: Dict) -> Ba
     )
 
 
-def _h_anthropic(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_anthropic(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_anthropic import ChatAnthropic
 
     return ChatAnthropic(
@@ -617,7 +803,9 @@ def _h_anthropic(provider: str, model: str, temperature: float, kwargs: Dict) ->
     )
 
 
-def _h_google(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_google(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_google_genai import ChatGoogleGenerativeAI
 
     # ``google_api_key`` is the stable parameter across langchain-google-genai.
@@ -629,7 +817,9 @@ def _h_google(provider: str, model: str, temperature: float, kwargs: Dict) -> Ba
     )
 
 
-def _h_groq(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_groq(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_groq import ChatGroq
 
     return ChatGroq(
@@ -640,7 +830,9 @@ def _h_groq(provider: str, model: str, temperature: float, kwargs: Dict) -> Base
     )
 
 
-def _h_mistral(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_mistral(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_mistralai import ChatMistralAI
 
     return ChatMistralAI(
@@ -651,7 +843,9 @@ def _h_mistral(provider: str, model: str, temperature: float, kwargs: Dict) -> B
     )
 
 
-def _h_deepseek(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_deepseek(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_deepseek import ChatDeepSeek
 
     return ChatDeepSeek(
@@ -662,7 +856,9 @@ def _h_deepseek(provider: str, model: str, temperature: float, kwargs: Dict) -> 
     )
 
 
-def _h_cohere(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_cohere(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_cohere import ChatCohere
 
     return ChatCohere(
@@ -673,7 +869,9 @@ def _h_cohere(provider: str, model: str, temperature: float, kwargs: Dict) -> Ba
     )
 
 
-def _h_bedrock(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_bedrock(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_aws import ChatBedrock
 
     # AWS credentials are read from the standard env vars / boto config.
@@ -685,7 +883,9 @@ def _h_bedrock(provider: str, model: str, temperature: float, kwargs: Dict) -> B
     )
 
 
-def _h_nova(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_nova(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_aws import ChatNova
 
     return ChatNova(
@@ -696,7 +896,9 @@ def _h_nova(provider: str, model: str, temperature: float, kwargs: Dict) -> Base
     )
 
 
-def _h_azure(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_azure(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_openai import AzureChatOpenAI
 
     kwargs.setdefault(
@@ -712,7 +914,9 @@ def _h_azure(provider: str, model: str, temperature: float, kwargs: Dict) -> Bas
     )
 
 
-def _h_ollama(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_ollama(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_ollama import ChatOllama
 
     return ChatOllama(
@@ -723,7 +927,9 @@ def _h_ollama(provider: str, model: str, temperature: float, kwargs: Dict) -> Ba
     )
 
 
-def _h_openrouter(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_openrouter(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     api_key = _env("OPENROUTER_API_KEY")
     try:
         from langchain_openrouter import ChatOpenRouter
@@ -751,7 +957,9 @@ def _h_openrouter(provider: str, model: str, temperature: float, kwargs: Dict) -
         )
 
 
-def _h_litellm(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_litellm(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     api_key = _env("LITELLM_API_KEY") or _first_available_key()
     try:
         from langchain_litellm import ChatLiteLLMRouter
@@ -780,7 +988,9 @@ def _h_litellm(provider: str, model: str, temperature: float, kwargs: Dict) -> B
         )
 
 
-def _h_openai_compatible(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
+def _h_openai_compatible(
+    provider: str, model: str, temperature: float, kwargs: Dict
+) -> BaseChatModel:
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
@@ -838,9 +1048,7 @@ def _instantiate_generic(
         if model_param and model:
             params[model_param] = model
         if api_key:
-            key_param = next(
-                (p for p in model_fields if "key" in p.lower()), None
-            )
+            key_param = next((p for p in model_fields if "key" in p.lower()), None)
             if key_param:
                 params[key_param] = api_key
         if "temperature" in model_fields:
@@ -882,6 +1090,7 @@ def _instantiate(
 # ---------------------------------------------------------------------------
 # Selection
 # ---------------------------------------------------------------------------
+
 
 def _select_provider(
     provider: Optional[str], available: Dict[str, Dict[str, Any]]
@@ -1045,6 +1254,7 @@ def clear_cache() -> None:
 # Diagnostics
 # ---------------------------------------------------------------------------
 
+
 def _diagnostic_order() -> List[str]:
     """Return providers in a stable diagnostic display order."""
     ordered = list(_PRIORITY)
@@ -1089,7 +1299,9 @@ def _status_line(name: str, available: Dict[str, Dict[str, Any]]) -> str:
         return f"❌ {env_key or keys[0]} not found"
 
     if not package_ok:
-        return f"⚠️  {env_key} found → {name}, but package '{config['package']}' missing"
+        return (
+            f"⚠️  {env_key} found → {name}, but package '{config['package']}' missing"
+        )
 
     if name not in available:
         return f"⚠️  {env_key} found → {name}, but unavailable"
@@ -1115,9 +1327,7 @@ def diagnose() -> str:
     try:
         selected = _select_provider(None, available)
         priority_index = _PRIORITY.index(selected) if selected in _PRIORITY else -1
-        priority_label = (
-            str(priority_index + 1) if priority_index >= 0 else "n/a"
-        )
+        priority_label = str(priority_index + 1) if priority_index >= 0 else "n/a"
         model = _resolve_model(selected, size)
         lines.append(
             f"📊 Auto-selected: {selected} ({model}) [priority: {priority_label}]"

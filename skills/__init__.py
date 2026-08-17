@@ -8,11 +8,11 @@ fallbacks used for testing can later be replaced with real integrations
 function signatures.
 """
 
-from skills.profile_parser import parse_profile
-from skills.job_searcher import search_jobs
 from skills.job_scorer import score_jobs
-from skills.recruiter_finder import find_recruiters
+from skills.job_searcher import search_jobs
 from skills.message_drafter import draft_messages
+from skills.profile_parser import parse_profile
+from skills.recruiter_finder import find_recruiters
 
 __all__ = [
     "parse_profile",

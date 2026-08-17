@@ -20,20 +20,50 @@ from core.llm_gateway import get_llm
 
 logger = logging.getLogger(__name__)
 
+# FIX #4: Default fallback prompt (embedded)
+_DEFAULT_SCORER_PROMPT = """You are a recruiter assistant helping match candidates to jobs.
+
+Score the job posting against the candidate profile on a scale of 0-100.
+Consider:
+- Required skills match with candidate skills
+- Experience level alignment
+- Location fit with candidate preferences
+- Role seniority match
+
+Return your response as valid JSON with exactly these fields:
+{
+    "score": <integer between 0 and 100>,
+    "rationale": "<string explaining the score>"
+}
+
+Only return valid JSON, nothing else."""
+
 _PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "scorer_prompt.txt"
 
 
 def _load_scorer_prompt() -> str:
-    """Load the scorer system prompt from disk.
+    """Load the scorer system prompt from disk, with fallback.
+
+    First attempts to load from prompts/scorer_prompt.txt, then falls back
+    to embedded default if file is missing or unreadable.
 
     Returns:
-        The prompt text. Returns an empty string if unavailable.
+        The prompt text (never empty).
     """
     try:
-        return _PROMPT_PATH.read_text(encoding="utf-8")
+        text = _PROMPT_PATH.read_text(encoding="utf-8")
+        if text.strip():
+            logger.info("Loaded scorer prompt from disk: %s", _PROMPT_PATH)
+            return text
     except OSError as exc:
-        logger.warning("Could not read scorer prompt: %s", exc)
-        return ""
+        logger.warning(
+            "Could not read scorer prompt from %s: %s. Using embedded default.",
+            _PROMPT_PATH,
+            exc,
+        )
+
+    logger.info("Using embedded default scorer prompt (file not found or empty).")
+    return _DEFAULT_SCORER_PROMPT
 
 
 def _llm_score_job(
@@ -62,11 +92,9 @@ def _llm_score_job(
             "cannot score jobs with the LLM."
         )
 
-    from langchain_core.messages import SystemMessage, HumanMessage
+    from langchain_core.messages import HumanMessage, SystemMessage
 
-    payload = json.dumps(
-        {"profile": profile, "job": job}, indent=2, default=str
-    )
+    payload = json.dumps({"profile": profile, "job": job}, indent=2, default=str)
     messages = [
         SystemMessage(content=prompt),
         HumanMessage(content=payload),
@@ -150,9 +178,7 @@ def _heuristic_score(profile: Dict[str, Any], job: Dict[str, Any]) -> Dict[str, 
     Returns:
         A dict with ``score`` and ``rationale`` keys.
     """
-    candidate_skills = {
-        str(s).strip().lower() for s in profile.get("skills", []) if s
-    }
+    candidate_skills = {str(s).strip().lower() for s in profile.get("skills", []) if s}
     required_skills = {
         str(s).strip().lower() for s in job.get("skills_required", []) if s
     }
@@ -210,7 +236,11 @@ def score_jobs(
         scored.append(annotated)
 
     scored.sort(key=lambda j: j.get("score", 0), reverse=True)
-    logger.info("Scored %d jobs (top score: %d).", len(scored), scored[0]["score"] if scored else 0)
+    logger.info(
+        "Scored %d jobs (top score: %d).",
+        len(scored),
+        scored[0]["score"] if scored else 0,
+    )
     return scored
 
 

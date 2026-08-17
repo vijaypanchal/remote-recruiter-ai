@@ -111,7 +111,5 @@ async def find_recruiters(jobs: List[Dict[str, Any]]) -> Dict[str, Any]:
     if live_map:
         return live_map
 
-    logger.info(
-        "Using mock recruiter data for %d job(s).", len(jobs)
-    )
+    logger.info("Using mock recruiter data for %d job(s).", len(jobs))
     return _mock_recruiter_map(jobs)

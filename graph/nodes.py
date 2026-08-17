@@ -25,9 +25,9 @@ from langgraph.types import interrupt
 
 from core.llm_gateway import get_llm
 from graph.state import AgentState
-from skills.message_drafter import draft_messages
 from skills.job_scorer import score_jobs
 from skills.job_searcher import search_jobs
+from skills.message_drafter import draft_messages
 from skills.profile_parser import parse_profile
 from skills.recruiter_finder import find_recruiters
 
@@ -49,10 +49,30 @@ async def parse_node(state: AgentState) -> Dict[str, Any]:
 
     Returns:
         Partial state update containing the parsed ``profile``.
+
+    Raises:
+        ValueError: If the profile cannot be parsed.
     """
     user_input = state.get("user_input", "")
     logger.info("parse_node: parsing input '%s'", user_input[:60])
-    profile = parse_profile(user_input)
+
+    # FIX #6: Add error handling
+    try:
+        profile = parse_profile(user_input)
+    except FileNotFoundError as exc:
+        logger.error("parse_node: file not found: %s", exc)
+        raise ValueError(
+            f"Could not find CV file: {user_input}\n"
+            f"Please check the path and try again."
+        ) from exc
+    except Exception as exc:
+        logger.error("parse_node: parsing failed: %s", exc, exc_info=True)
+        raise RuntimeError(f"Failed to parse profile from {user_input}: {exc}") from exc
+
+    logger.info(
+        "parse_node: successfully parsed profile for %s",
+        profile.get("name", "Unknown"),
+    )
     return {"profile": profile}
 
 
@@ -64,12 +84,28 @@ async def search_node(state: AgentState) -> Dict[str, Any]:
 
     Returns:
         Partial state update containing the discovered ``jobs``.
+
+    Raises:
+        RuntimeError: If job search fails.
     """
     profile = state.get("profile", {})
-    logger.info(
-        "search_node: searching jobs for %s", profile.get("name", "unknown")
-    )
-    jobs = search_jobs(profile)
+    logger.info("search_node: searching jobs for %s", profile.get("name", "unknown"))
+
+    # FIX #6: Add error handling
+    try:
+        jobs = search_jobs(profile)
+    except Exception as exc:
+        logger.error("search_node: search failed: %s", exc, exc_info=True)
+        raise RuntimeError(f"Failed to search jobs: {exc}") from exc
+
+    if not jobs:
+        logger.warning(
+            "search_node: no jobs found for profile '%s'",
+            profile.get("name", "unknown"),
+        )
+    else:
+        logger.info("search_node: found %d potential jobs", len(jobs))
+
     return {"jobs": jobs}
 
 
@@ -82,14 +118,54 @@ async def score_node(state: AgentState) -> Dict[str, Any]:
     Returns:
         Partial state update containing the sorted ``top_jobs`` and the full
         annotated ``jobs`` list.
+
+    Raises:
+        RuntimeError: If LLM scoring fails.
     """
     profile = state.get("profile", {})
     jobs = state.get("jobs", [])
 
     logger.info("score_node: scoring %d jobs", len(jobs))
+
+    # FIX #5: Add explicit handling for empty jobs list
+    if not jobs:
+        logger.warning(
+            "score_node: search returned 0 jobs. "
+            "Pipeline will produce no results. This may indicate: "
+            "(1) Profile had no matching skills, (2) Job board is empty, "
+            "or (3) Search integration failed. Check logs above."
+        )
+        return {"jobs": [], "top_jobs": []}
+
     # Deterministic scoring: low temperature, small/fast model.
-    scored = score_jobs(profile, jobs, llm=get_llm(temperature=0.1, model_size="small"))
+    try:
+        scored = score_jobs(
+            profile,
+            jobs,
+            llm=get_llm(temperature=0.1, model_size="small"),
+        )
+    except Exception as exc:
+        logger.error("score_node: LLM scoring failed: %s", exc, exc_info=True)
+        raise
+
     top_jobs = scored[:TOP_N]
+
+    # FIX #5: Warning if no top jobs after scoring
+    if not top_jobs:
+        logger.warning(
+            "score_node: after scoring %d jobs, no jobs ranked in top %d. "
+            "All jobs scored below threshold or other issue. Top scores: %s",
+            len(jobs),
+            TOP_N,
+            [j.get("score", "N/A") for j in scored[:3]],
+        )
+    else:
+        logger.info(
+            "score_node: top %d job(s) selected (scores: %s)",
+            len(top_jobs),
+            [j.get("score", "N/A") for j in top_jobs],
+        )
+
     return {"jobs": scored, "top_jobs": top_jobs}
 
 
@@ -101,12 +177,26 @@ async def find_recruiter_node(state: AgentState) -> Dict[str, Any]:
 
     Returns:
         Partial state update containing the ``recruiter_map``.
+
+    Raises:
+        RuntimeError: If recruiter lookup fails.
     """
     top_jobs = state.get("top_jobs", [])
+    logger.info("find_recruiter_node: finding contacts for %d top jobs", len(top_jobs))
+
+    # FIX #6: Add error handling
+    try:
+        recruiter_map = await find_recruiters(top_jobs)
+    except Exception as exc:
+        logger.error(
+            "find_recruiter_node: recruiter lookup failed: %s", exc, exc_info=True
+        )
+        raise RuntimeError(f"Failed to find recruiters: {exc}") from exc
+
     logger.info(
-        "find_recruiter_node: finding contacts for %d top jobs", len(top_jobs)
+        "find_recruiter_node: found contacts for %d job(s)",
+        len(recruiter_map),
     )
-    recruiter_map = await find_recruiters(top_jobs)
     return {"recruiter_map": recruiter_map}
 
 
@@ -126,7 +216,10 @@ async def draft_node(state: AgentState) -> Dict[str, Any]:
     logger.info("draft_node: drafting %d messages", len(top_jobs))
     # Creative drafting: higher temperature, large model.
     drafts = draft_messages(
-        profile, top_jobs, recruiter_map, llm=get_llm(temperature=0.7, model_size="large")
+        profile,
+        top_jobs,
+        recruiter_map,
+        llm=get_llm(temperature=0.7, model_size="large"),
     )
     return {"draft_messages": drafts}
 
@@ -230,9 +323,8 @@ async def approval_node(state: AgentState) -> Dict[str, Any]:
     top_jobs = state.get("top_jobs", [])
     recruiter_map = state.get("recruiter_map", {})
 
-    decision = ""
-    note = ""
-    while decision not in ("APPROVE", "APPROVED", "REJECT"):
+    # FIX #2: Clearer approval node logic - use explicit while True with early returns
+    while True:
         # Pause and surface the current drafts. The CLI resolves this and
         # resumes the graph with a string or a {"decision": ..., "note": ...}
         # mapping.
@@ -250,6 +342,15 @@ async def approval_node(state: AgentState) -> Dict[str, Any]:
             decision = str(user_input or "").strip().upper()
             note = ""
 
+        # FIX #2: Normalize and validate decision
+        if decision not in ("APPROVE", "EDIT", "REJECT"):
+            logger.warning(
+                "approval_node: invalid decision '%s'; defaulting to APPROVE.",
+                decision,
+            )
+            decision = "APPROVE"
+
+        # Handle EDIT request
         if decision == "EDIT":
             logger.info("approval_node: user requested edits; re-drafting")
             if note:
@@ -260,26 +361,27 @@ async def approval_node(state: AgentState) -> Dict[str, Any]:
                 recruiter_map,
                 llm=get_llm(temperature=0.7, model_size="large"),
             )
-            # Continue looping to re-present the revised drafts.
-            decision = ""
+            # Continue loop to re-present revised drafts
+            continue
 
-    if decision == "REJECT":
-        logger.info("approval_node: user rejected drafts")
+        # Handle REJECT request
+        if decision == "REJECT":
+            logger.info("approval_node: user rejected drafts")
+            return {
+                "approval_status": "REJECT",
+                "draft_messages": [],
+                "final_output": (
+                    "# RemoteRecruiterAI\n\n"
+                    "Drafts rejected by the user. No messages were sent."
+                ),
+            }
+
+        # Handle APPROVE request (also default case)
+        logger.info("approval_node: user approved %d draft(s)", len(drafts))
         return {
-            "approval_status": "REJECT",
-            "draft_messages": [],
-            "final_output": (
-                "# RemoteRecruiterAI\n\n"
-                "Drafts rejected by the user. No messages were sent."
+            "approval_status": "APPROVED",
+            "draft_messages": drafts,
+            "final_output": _render_markdown(
+                {**state, "draft_messages": drafts, "approval_status": "APPROVED"}
             ),
         }
-
-    # APPROVE / APPROVED (default): finalise.
-    logger.info("approval_node: user approved %d draft(s)", len(drafts))
-    return {
-        "approval_status": "APPROVED",
-        "draft_messages": drafts,
-        "final_output": _render_markdown(
-            {**state, "draft_messages": drafts, "approval_status": "APPROVED"}
-        ),
-    }
