@@ -58,9 +58,7 @@ def redact_secrets(text: str) -> str:
 def _redact_args(args: object) -> object:
     """Redact any string values inside a record's format args."""
     if isinstance(args, tuple):
-        return tuple(
-            redact_secrets(arg) if isinstance(arg, str) else arg for arg in args
-        )
+        return tuple(redact_secrets(arg) if isinstance(arg, str) else arg for arg in args)
     if isinstance(args, dict):
         return {
             key: redact_secrets(value) if isinstance(value, str) else value

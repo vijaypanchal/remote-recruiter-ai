@@ -96,9 +96,7 @@ def build_graph():
 
             try:
                 checkpointer = PostgresSaver.from_conn_string(db_url)
-                logger.info(
-                    "Compiling RemoteRecruiterAI graph with PostgreSQL checkpointer."
-                )
+                logger.info("Compiling RemoteRecruiterAI graph with PostgreSQL checkpointer.")
             except Exception as exc:
                 logger.warning(
                     "Failed to connect to PostgreSQL (%s): %s. Falling back to SQLite.",

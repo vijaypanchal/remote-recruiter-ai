@@ -165,9 +165,7 @@ def _model_size(size: Optional[str]) -> str:
     resolved = size or _env("LLM_MODEL_SIZE") or "large"
     resolved = resolved.lower()
     if resolved not in MODEL_SIZES:
-        logger.warning(
-            "Invalid LLM_MODEL_SIZE '%s'; falling back to 'large'.", resolved
-        )
+        logger.warning("Invalid LLM_MODEL_SIZE '%s'; falling back to 'large'.", resolved)
         return "large"
     return resolved
 
@@ -664,9 +662,7 @@ def _has_credentials(provider: str) -> bool:
     if not keys:
         if provider == "litellm":
             return bool(
-                _env("LITELLM_API_KEY")
-                or _env("LITELLM_BASE_URL")
-                or _first_available_key()
+                _env("LITELLM_API_KEY") or _env("LITELLM_BASE_URL") or _first_available_key()
             )
         # Ollama and similar keyless services: deemed present if reachable
         # (the connectivity probe runs separately during discovery).
@@ -698,9 +694,7 @@ def _ollama_reachable() -> bool:
     try:
         import urllib.request
 
-        with urllib.request.urlopen(
-            _ollama_base_url() + "/api/tags", timeout=2
-        ) as response:
+        with urllib.request.urlopen(_ollama_base_url() + "/api/tags", timeout=2) as response:
             return response.status == 200
     except Exception:  # noqa: BLE001 - any failure means unreachable
         return False
@@ -720,8 +714,7 @@ def _discover(force: bool = False) -> Dict[str, Dict[str, Any]]:
         if not _package_available(name):
             # Never log the credential value itself — only that it is set.
             logger.warning(
-                "Provider '%s' detected (%s) but its package '%s' is not "
-                "installed; skipping.",
+                "Provider '%s' detected (%s) but its package '%s' is not " "installed; skipping.",
                 name,
                 f"{env_key} is set" if env_key else "keyless credentials detected",
                 config["package"],
@@ -777,9 +770,7 @@ def discover_available_providers(force: bool = False) -> Dict[str, Dict[str, Any
 _instances: Dict[tuple, BaseChatModel] = {}
 
 
-def _h_openai(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_openai(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
@@ -790,9 +781,7 @@ def _h_openai(
     )
 
 
-def _h_anthropic(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_anthropic(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_anthropic import ChatAnthropic
 
     return ChatAnthropic(
@@ -803,9 +792,7 @@ def _h_anthropic(
     )
 
 
-def _h_google(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_google(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_google_genai import ChatGoogleGenerativeAI
 
     # ``google_api_key`` is the stable parameter across langchain-google-genai.
@@ -817,9 +804,7 @@ def _h_google(
     )
 
 
-def _h_groq(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_groq(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_groq import ChatGroq
 
     return ChatGroq(
@@ -830,9 +815,7 @@ def _h_groq(
     )
 
 
-def _h_mistral(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_mistral(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_mistralai import ChatMistralAI
 
     return ChatMistralAI(
@@ -843,9 +826,7 @@ def _h_mistral(
     )
 
 
-def _h_deepseek(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_deepseek(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_deepseek import ChatDeepSeek
 
     return ChatDeepSeek(
@@ -856,9 +837,7 @@ def _h_deepseek(
     )
 
 
-def _h_cohere(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_cohere(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_cohere import ChatCohere
 
     return ChatCohere(
@@ -869,9 +848,7 @@ def _h_cohere(
     )
 
 
-def _h_bedrock(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_bedrock(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_aws import ChatBedrock
 
     # AWS credentials are read from the standard env vars / boto config.
@@ -883,9 +860,7 @@ def _h_bedrock(
     )
 
 
-def _h_nova(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_nova(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_aws import ChatNova
 
     return ChatNova(
@@ -896,9 +871,7 @@ def _h_nova(
     )
 
 
-def _h_azure(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_azure(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_openai import AzureChatOpenAI
 
     kwargs.setdefault(
@@ -914,9 +887,7 @@ def _h_azure(
     )
 
 
-def _h_ollama(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_ollama(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     from langchain_ollama import ChatOllama
 
     return ChatOllama(
@@ -927,9 +898,7 @@ def _h_ollama(
     )
 
 
-def _h_openrouter(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_openrouter(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     api_key = _env("OPENROUTER_API_KEY")
     try:
         from langchain_openrouter import ChatOpenRouter
@@ -957,9 +926,7 @@ def _h_openrouter(
         )
 
 
-def _h_litellm(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _h_litellm(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     api_key = _env("LITELLM_API_KEY") or _first_available_key()
     try:
         from langchain_litellm import ChatLiteLLMRouter
@@ -1072,14 +1039,11 @@ def _instantiate_generic(
         except TypeError as exc:  # noqa: PERF203 - try next signature
             last_error = exc
     raise LLMGatewayError(
-        f"Could not instantiate provider '{provider}' (class {cls.__name__}): "
-        f"{last_error}"
+        f"Could not instantiate provider '{provider}' (class {cls.__name__}): " f"{last_error}"
     )
 
 
-def _instantiate(
-    provider: str, model: str, temperature: float, kwargs: Dict
-) -> BaseChatModel:
+def _instantiate(provider: str, model: str, temperature: float, kwargs: Dict) -> BaseChatModel:
     """Instantiate the model for ``provider`` via handler or generic fallback."""
     handler = _HANDLERS.get(provider)
     if handler is not None:
@@ -1092,9 +1056,7 @@ def _instantiate(
 # ---------------------------------------------------------------------------
 
 
-def _select_provider(
-    provider: Optional[str], available: Dict[str, Dict[str, Any]]
-) -> str:
+def _select_provider(provider: Optional[str], available: Dict[str, Dict[str, Any]]) -> str:
     """Choose a provider from an explicit override or the priority order.
 
     Args:
@@ -1116,8 +1078,7 @@ def _select_provider(
             )
         if provider not in available:
             raise LLMGatewayError(
-                f"Provider '{provider}' not available. Available: "
-                f"{list(available) or 'none'}."
+                f"Provider '{provider}' not available. Available: " f"{list(available) or 'none'}."
             )
         return provider
 
@@ -1194,9 +1155,7 @@ def get_llm(
     except LLMGatewayError:
         raise
     except ImportError as exc:
-        raise LLMGatewayError(
-            f"Provider '{selected}' package is not installed."
-        ) from exc
+        raise LLMGatewayError(f"Provider '{selected}' package is not installed.") from exc
 
     logger.info(
         "Selected LLM provider '%s' (model '%s', size '%s', temperature=%.2f).",
@@ -1299,9 +1258,7 @@ def _status_line(name: str, available: Dict[str, Dict[str, Any]]) -> str:
         return f"❌ {env_key or keys[0]} not found"
 
     if not package_ok:
-        return (
-            f"⚠️  {env_key} found → {name}, but package '{config['package']}' missing"
-        )
+        return f"⚠️  {env_key} found → {name}, but package '{config['package']}' missing"
 
     if name not in available:
         return f"⚠️  {env_key} found → {name}, but unavailable"
@@ -1329,9 +1286,7 @@ def diagnose() -> str:
         priority_index = _PRIORITY.index(selected) if selected in _PRIORITY else -1
         priority_label = str(priority_index + 1) if priority_index >= 0 else "n/a"
         model = _resolve_model(selected, size)
-        lines.append(
-            f"📊 Auto-selected: {selected} ({model}) [priority: {priority_label}]"
-        )
+        lines.append(f"📊 Auto-selected: {selected} ({model}) [priority: {priority_label}]")
     except LLMGatewayError as exc:
         lines.append(f"📊 No provider available: {exc}")
 

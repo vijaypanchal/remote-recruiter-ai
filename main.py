@@ -63,13 +63,9 @@ def _print_drafts(drafts: List[Dict[str, Any]]) -> None:
     for idx, draft in enumerate(drafts, start=1):
         recruiter = draft.get("recruiter", {})
         print(
-            f"\n[{idx}] {draft.get('job_title', 'Unknown')} @ "
-            f"{draft.get('company', 'Unknown')}"
+            f"\n[{idx}] {draft.get('job_title', 'Unknown')} @ " f"{draft.get('company', 'Unknown')}"
         )
-        print(
-            f"    To: {recruiter.get('name', 'Unknown')} "
-            f"({recruiter.get('email', '')})"
-        )
+        print(f"    To: {recruiter.get('name', 'Unknown')} " f"({recruiter.get('email', '')})")
         print("    " + "-" * 62)
         print("    " + (draft.get("message", "") or "").replace("\n", "\n    "))
     print("\n" + "=" * 72)
@@ -151,9 +147,7 @@ def _ask_decision() -> Dict[str, Any]:
 
     note = ""
     if decision == "EDIT":
-        note = input(
-            "Revision note (optional, press Enter to simply regenerate): "
-        ).strip()
+        note = input("Revision note (optional, press Enter to simply regenerate): ").strip()
         if note:
             logger.info("User provided revision note: %s", note[:100])
 
@@ -253,9 +247,7 @@ async def main() -> None:
 
         thread_counter += 1
         # FIX #7: Use session ID + counter + timestamp for guaranteed uniqueness
-        thread_id = (
-            f"cli-{session_id}-{thread_counter}-{int(datetime.now().timestamp())}"
-        )
+        thread_id = f"cli-{session_id}-{thread_counter}-{int(datetime.now().timestamp())}"
 
         logger.info("Starting run %s with input: %s", thread_id, user_input[:60])
         try:

@@ -109,9 +109,7 @@ def _llm_score_job(
         }
     except Exception as exc:  # noqa: BLE001 - re-raise with context
         logger.exception("LLM scoring failed for job %s: %s", job.get("id"), exc)
-        raise RuntimeError(
-            f"LLM scoring failed for job {job.get('id')}: {exc}"
-        ) from exc
+        raise RuntimeError(f"LLM scoring failed for job {job.get('id')}: {exc}") from exc
 
 
 def _parse_llm_score(content: str) -> Optional[Dict[str, Any]]:
@@ -140,9 +138,7 @@ def _parse_llm_score(content: str) -> Optional[Dict[str, Any]]:
             pass
 
     # Fallback: look for "score: 82" style output.
-    score_match = re.search(
-        r"\b(?:score|rating)\b[^\d]{0,20}?(\d{1,3})", text, re.IGNORECASE
-    )
+    score_match = re.search(r"\b(?:score|rating)\b[^\d]{0,20}?(\d{1,3})", text, re.IGNORECASE)
     if score_match:
         return {
             "score": _coerce_score(score_match.group(1)),
@@ -179,9 +175,7 @@ def _heuristic_score(profile: Dict[str, Any], job: Dict[str, Any]) -> Dict[str, 
         A dict with ``score`` and ``rationale`` keys.
     """
     candidate_skills = {str(s).strip().lower() for s in profile.get("skills", []) if s}
-    required_skills = {
-        str(s).strip().lower() for s in job.get("skills_required", []) if s
-    }
+    required_skills = {str(s).strip().lower() for s in job.get("skills_required", []) if s}
 
     if not required_skills:
         score = 50

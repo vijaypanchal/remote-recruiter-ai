@@ -49,9 +49,7 @@ _SKILL_KEYWORDS = [
 ]
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b")
-_PHONE_RE = re.compile(
-    r"(\+?\d{1,3}[\s.-]?)?(\(?\d{2,4}\)?[\s.-]?)?\d{3,4}[\s.-]?\d{3,4}"
-)
+_PHONE_RE = re.compile(r"(\+?\d{1,3}[\s.-]?)?(\(?\d{2,4}\)?[\s.-]?)?\d{3,4}[\s.-]?\d{3,4}")
 
 
 def _mock_profile(url: str) -> Dict[str, Any]:
@@ -111,9 +109,7 @@ def _extract_with_regex(text: str) -> Dict[str, Any]:
     email_match = _EMAIL_RE.search(text)
     phone_match = _PHONE_RE.search(text)
 
-    found_skills = sorted(
-        {skill for skill in _SKILL_KEYWORDS if skill.lower() in text.lower()}
-    )
+    found_skills = sorted({skill for skill in _SKILL_KEYWORDS if skill.lower() in text.lower()})
 
     # Simple newline-based name heuristics: assume the first short, non-empty
     # line that contains no digits or common header words is the candidate name.

@@ -111,9 +111,7 @@ def _draft_with_llm(
             body = getattr(response, "content", str(response))
         except Exception as exc:  # noqa: BLE001 - re-raise with context
             logger.exception("LLM drafting failed for job %s: %s", job.get("id"), exc)
-            raise RuntimeError(
-                f"LLM drafting failed for job {job.get('id')}: {exc}"
-            ) from exc
+            raise RuntimeError(f"LLM drafting failed for job {job.get('id')}: {exc}") from exc
 
         results.append(
             {

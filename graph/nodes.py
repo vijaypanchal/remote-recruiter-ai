@@ -62,8 +62,7 @@ async def parse_node(state: AgentState) -> Dict[str, Any]:
     except FileNotFoundError as exc:
         logger.error("parse_node: file not found: %s", exc)
         raise ValueError(
-            f"Could not find CV file: {user_input}\n"
-            f"Please check the path and try again."
+            f"Could not find CV file: {user_input}\n" f"Please check the path and try again."
         ) from exc
     except Exception as exc:
         logger.error("parse_node: parsing failed: %s", exc, exc_info=True)
@@ -188,9 +187,7 @@ async def find_recruiter_node(state: AgentState) -> Dict[str, Any]:
     try:
         recruiter_map = await find_recruiters(top_jobs)
     except Exception as exc:
-        logger.error(
-            "find_recruiter_node: recruiter lookup failed: %s", exc, exc_info=True
-        )
+        logger.error("find_recruiter_node: recruiter lookup failed: %s", exc, exc_info=True)
         raise RuntimeError(f"Failed to find recruiters: {exc}") from exc
 
     logger.info(
@@ -277,10 +274,7 @@ def _render_markdown(state: AgentState) -> str:
     lines.append("## Draft Messages")
     lines.append("")
     for draft in drafts:
-        lines.append(
-            f"### {draft.get('job_title', 'Job')} @ "
-            f"{draft.get('company', 'Company')}"
-        )
+        lines.append(f"### {draft.get('job_title', 'Job')} @ " f"{draft.get('company', 'Company')}")
         lines.append("")
         lines.append(draft.get("message", ""))
         lines.append("")
@@ -371,8 +365,7 @@ async def approval_node(state: AgentState) -> Dict[str, Any]:
                 "approval_status": "REJECT",
                 "draft_messages": [],
                 "final_output": (
-                    "# RemoteRecruiterAI\n\n"
-                    "Drafts rejected by the user. No messages were sent."
+                    "# RemoteRecruiterAI\n\n" "Drafts rejected by the user. No messages were sent."
                 ),
             }
 
