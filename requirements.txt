@@ -1,0 +1,90 @@
+# Runtime dependencies for RemoteRecruiterAI.
+#
+# The four providers below are installed by default. All other provider
+# packages are OPTIONAL — uncomment (and install) only the ones you need, or
+# run scripts/install_providers.sh to install them all at once.
+
+# Agent orchestration (LangChain + LangGraph)
+langgraph>=0.2.20
+langchain>=0.3.0
+langchain-core>=0.3.0
+
+# Data validation and configuration
+pydantic>=2.7.0
+python-dotenv>=1.0.0
+
+# Default LLM providers (installed for you)
+langchain-openai>=0.2.0
+langchain-anthropic>=0.3.0
+langchain-google-genai>=1.0.0
+langchain-groq>=0.2.0
+
+# Browser automation (for recruiter discovery / scraping)
+playwright>=1.45.0
+
+# CV / profile parsing
+PyPDF2>=3.0.0
+
+# ---------------------------------------------------------------------------
+# OPTIONAL LLM PROVIDERS — install what you use (see scripts/install_providers.sh)
+# ---------------------------------------------------------------------------
+
+# Mistral AI
+# langchain-mistralai>=0.2.0
+
+# DeepSeek
+# langchain-deepseek
+
+# Cohere
+# langchain-cohere
+
+# AWS Bedrock + Amazon Nova
+# langchain-aws
+
+# Azure OpenAI (uses langchain-openai above)
+
+# Ollama (local models)
+# langchain-ollama
+
+# OpenRouter (router — unlocks 100+ models)
+# langchain-openrouter
+
+# LiteLLM (local router/proxy)
+# langchain-litellm
+
+# ------------------------- Long-tail providers -------------------------
+# langchain-abso
+# langchain-ai21
+# langchain-baseten
+# langchain-cerebras
+# langchain-cloudflare
+# langchain-contextual
+# langchain-crusoe
+# langchain-databricks
+# langchain-featherless
+# langchain-fireworks
+# langchain-google-vertexai
+# langchain-gradient
+# langchain-greennode
+# langchain-huggingface
+# langchain-ibm
+# langchain-kinetica
+# langchain-modelscope
+# langchain-naver
+# langchain-nebius
+# langchain-netmind
+# langchain-nvidia
+# langchain-oci
+# langchain-parallel
+# langchain-pipeshift
+# langchain-predictionguard
+# langchain-qwen
+# langchain-runpod
+# langchain-sambanova
+# langchain-seekrflow
+# langchain-together
+# langchain-upstage
+# langchain-vllm
+# langchain-writer
+# langchain-xai
+# langchain-xinference
