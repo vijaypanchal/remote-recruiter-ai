@@ -23,6 +23,7 @@ env/
 # Runtime-generated data
 memory/*.json
 logs/*.log
+uploads/
 
 # OS files
 .DS_Store

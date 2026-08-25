@@ -374,7 +374,7 @@ PROVIDER_REGISTRY: Dict[str, Dict[str, Any]] = {
         "env_key": "OPENROUTER_API_KEY",
         "default_model": "openai/gpt-4o",
         "models": {
-            "large": "anthropic/claude-3.5-sonnet",
+            "large": "openai/gpt-4o-mini",
             "small": "openai/gpt-4o-mini",
             "reasoning": "deepseek/deepseek-r1",
             "fast": "google/gemini-2.0-flash-exp",

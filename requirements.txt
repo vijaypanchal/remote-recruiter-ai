@@ -25,6 +25,11 @@ playwright>=1.45.0
 # CV / profile parsing
 PyPDF2>=3.0.0
 
+# Web UI (FastAPI + Uvicorn + multipart file uploads)
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+
 # ---------------------------------------------------------------------------
 # OPTIONAL LLM PROVIDERS — install what you use (see scripts/install_providers.sh)
 # ---------------------------------------------------------------------------

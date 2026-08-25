@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RemoteRecruiterAI</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>RemoteRecruiterAI</h1>
+    <span id="connection-status" class="status-dot">connecting…</span>
+  </header>
+
+  <main id="chat" class="chat" aria-live="polite">
+    <div class="welcome">
+      <p><strong>Upload a CV (PDF)</strong> or <strong>paste a profile link</strong>, then
+      watch the pipeline process your query and approve the drafted InMail messages.</p>
+    </div>
+  </main>
+
+  <section id="progress" class="progress" hidden>
+    <div id="stepper" class="stepper"></div>
+  </section>
+
+  <footer class="composer">
+    <form id="composer-form" class="composer-form">
+      <label class="file-picker">
+        <input type="file" id="file-input" accept=".pdf,.txt,.md,.text" hidden />
+        <span class="file-button" title="Upload a CV/PDF">📎</span>
+      </label>
+      <input
+        type="text"
+        id="message-input"
+        placeholder="LinkedIn / profile URL (leave empty for sample profile)…"
+        autocomplete="off"
+      />
+      <button type="submit" id="send-button">Send</button>
+    </form>
+    <div id="upload-hint" class="upload-hint" hidden></div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -204,6 +204,48 @@ recruiters, and approved messages) is printed to the console and logged to
 
 ---
 
+## Web UI (chat)
+
+RemoteRecruiterAI also ships a web-based chat interface built with FastAPI.
+Upload a CV/PDF or paste a LinkedIn/profile link, watch each pipeline stage
+stream in as a live progress stepper, then approve / edit / reject the drafted
+InMail messages.
+
+```bash
+# uv
+uv run python -m web.app
+
+# or, direct
+python -m web.app
+```
+
+The server reads `WEB_HOST` (default `0.0.0.0`) and `WEB_PORT` (default `8080`)
+from your `.env`. Port `8000` is intentionally not used as a default because it
+is frequently occupied by other services; override it if needed:
+
+```bash
+WEB_PORT=8080 uv run python -m web.app
+# or, run uvicorn directly
+uv run uvicorn web.app:app --reload --host 0.0.0.0 --port 8080
+```
+
+Then open http://localhost:8080. The chat supports:
+
+- **PDF/text CV upload** via the 📎 button (drag a file in or click it), or
+- **profile link** typed into the message box, or
+- **empty input** to run the built-in sample profile.
+
+The progress stepper shows `parse → search → score → find_recruiter →
+draft → present`, then the drafted InMail messages appear with
+**Approve / Edit / Reject** buttons (Edit accepts an optional revision note).
+The final Markdown report is streamed back into the chat.
+
+> Uploaded files are stored under `uploads/` with randomised names and a
+> `.pdf/.txt/.md` allow-list (10 MB cap). Each chat session runs in its own
+> LangGraph `thread_id`, so checkpoints stay isolated per conversation.
+
+---
+
 ## Sample output (abridged)
 
 ```markdown
